@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Personal Health Dashboard</title>
+<style>
+:root{--ink:#17243b;--muted:#718096;--line:#e7edf5;--blue:#3977d5;--teal:#18a999;--bg:#f4f7fb}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Tahoma,"Noto Sans Thai",Arial,sans-serif}
+.wrap{max-width:1100px;margin:32px auto;padding:0 18px}.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:22px}
+h1{font-size:28px;margin:0 0 6px}.sub{color:var(--muted);font-size:14px}.tag{background:#e8f1ff;color:#245cae;padding:8px 12px;border-radius:20px;font-size:12px;font-weight:bold}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:20px 0}
+.card{background:white;border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 4px 16px rgba(30,55,90,.04)}
+.klabel{color:var(--muted);font-size:13px}.kvalue{font-size:30px;font-weight:700;margin:9px 0 3px}.unit{font-size:13px;color:var(--muted)}
+.section{font-size:18px;margin:0 0 14px}.twocol{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+canvas{width:100%;height:230px;display:block}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:12px 9px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--muted);font-weight:600;background:#fbfcfe}
+input,select{font:inherit;border:1px solid #dce4ef;border-radius:8px;padding:7px;width:100%;min-width:70px;color:var(--ink);background:white}
+.note{font-size:13px;color:var(--muted);line-height:1.6;margin-top:12px}.status{display:inline-block;padding:5px 9px;border-radius:20px;background:#fff4df;color:#946200;font-size:12px}
+.actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}button{border:0;border-radius:9px;padding:10px 15px;background:var(--blue);color:white;font-weight:600;cursor:pointer}button.secondary{background:#e9eef6;color:#34445d}
+.legend{display:flex;gap:16px;color:var(--muted);font-size:12px;margin-top:8px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+@media(max-width:760px){.grid{grid-template-columns:repeat(2,1fr)}.twocol{grid-template-columns:1fr}.top{display:block}.tag{display:inline-block;margin-top:12px}.kvalue{font-size:26px}}
+@media(max-width:430px){h1{font-size:23px}.card{padding:14px}th,td{padding:9px 5px;font-size:12px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div><h1>สุขภาพของฉัน</h1><div class="sub">Personal Health Dashboard · บันทึกสุขภาพ 7 วัน</div></div>
+    <div class="tag">น้ำหนักที่ระบุ: 85 กก.</div>
+  </header>
+
+  <div class="status" id="status">ข้อมูลครบ 2 จาก 7 วัน · กรอกวันที่เหลือเพื่อให้สรุปครบสัปดาห์</div>
+
+  <section class="grid">
+    <div class="card"><div class="klabel">วันออกกำลังกาย</div><div class="kvalue" id="days">2</div><div class="unit">วัน จากข้อมูลที่กรอก</div></div>
+    <div class="card"><div class="klabel">เวลาออกกำลังกายรวม</div><div class="kvalue" id="minutes">75</div><div class="unit">นาที จากข้อมูลที่กรอก</div></div>
+    <div class="card"><div class="klabel">ชั่วโมงนอนเฉลี่ย</div><div class="kvalue" id="sleep">6.9</div><div class="unit">ชั่วโมง / วันที่มีข้อมูล</div></div>
+    <div class="card"><div class="klabel">ปริมาณน้ำเฉลี่ย</div><div class="kvalue" id="water">1.7</div><div class="unit">ลิตร / วันที่มีข้อมูล</div></div>
+  </section>
+
+  <section class="card">
+    <h2 class="section">กิจกรรมและข้อมูลรายวัน</h2>
+    <div style="overflow-x:auto">
+    <table>
+      <thead><tr><th>วันที่</th><th>กิจกรรม</th><th>นาที</th><th>นอน (ชม.)</th><th>น้ำ (ลิตร)</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    </div>
+    <div class="note">แก้ไขหรือกรอกข้อมูลในช่องว่างได้โดยตรง ตัวเลข KPI และกราฟจะอัปเดตอัตโนมัติ · วันที่ 7–8 ก.ย. ใช้ข้อมูลที่ให้มา ส่วนวันที่ 9–13 ก.ย. เป็นช่องรอกรอก</div>
+    <div class="actions"><button onclick="window.print()">พิมพ์ / บันทึกเป็น PDF</button><button class="secondary" onclick="resetData()">คืนค่าข้อมูลเริ่มต้น</button></div>
+  </section>
+
+  <section class="twocol">
+    <div class="card"><h2 class="section">แนวโน้มการนอน</h2><canvas id="sleepChart" width="520" height="250"></canvas><div class="legend"><span><i class="dot" style="background:#3977d5"></i>ชั่วโมงนอน</span></div></div>
+    <div class="card"><h2 class="section">ปริมาณน้ำที่ดื่ม</h2><canvas id="waterChart" width="520" height="250"></canvas><div class="legend"><span><i class="dot" style="background:#18a999"></i>น้ำ (ลิตร)</span></div></div>
+  </section>
+  <div class="note">หมายเหตุ: ค่าเฉลี่ยคำนวณจากวันที่กรอกข้อมูลเท่านั้น ไม่ได้นับช่องว่างเป็นศูนย์ และ Dashboard นี้ใช้ติดตามข้อมูลทั่วไป ไม่ใช่การวินิจฉัยทางการแพทย์</div>
+</div>
+<script>
+const initial = [
+ {date:"7 ก.ย. (จันทร์)",activity:"วิ่ง",minutes:30,sleep:7.2,water:1.8},
+ {date:"8 ก.ย. (อังคาร)",activity:"ปั่นจักรยาน",minutes:45,sleep:6.5,water:1.5},
+ {date:"9 ก.ย. (พุธ)",activity:"",minutes:"",sleep:"",water:""},
+ {date:"10 ก.ย. (พฤหัสบดี)",activity:"",minutes:"",sleep:"",water:""},
+ {date:"11 ก.ย. (ศุกร์)",activity:"",minutes:"",sleep:"",water:""},
+ {date:"12 ก.ย. (เสาร์)",activity:"",minutes:"",sleep:"",water:""},
+ {date:"13 ก.ย. (อาทิตย์)",activity:"",minutes:"",sleep:"",water:""}
+];
+let data = JSON.parse(JSON.stringify(initial));
+const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function renderRows(){
+ document.getElementById("rows").innerHTML=data.map((d,i)=>`<tr>
+ <td>${d.date}</td>
+ <td><input aria-label="กิจกรรม ${i+1}" value="${esc(d.activity)}" placeholder="เช่น เดิน / วิ่ง / พัก" onchange="upd(${i},'activity',this.value)"></td>
+ <td><input aria-label="นาที ${i+1}" type="number" min="0" step="1" value="${d.minutes}" placeholder="—" onchange="upd(${i},'minutes',this.value)"></td>
+ <td><input aria-label="ชั่วโมงนอน ${i+1}" type="number" min="0" max="24" step=".1" value="${d.sleep}" placeholder="—" onchange="upd(${i},'sleep',this.value)"></td>
+ <td><input aria-label="น้ำ ${i+1}" type="number" min="0" step=".1" value="${d.water}" placeholder="—" onchange="upd(${i},'water',this.value)"></td>
+ </tr>`).join("");
+}
+function upd(i,k,v){data[i][k]=v===""?"":(k==="activity"?v:Number(v));update();}
+function nums(k){return data.map(d=>d[k]).filter(v=>v!==""&&v!==null&&Number.isFinite(Number(v))).map(Number)}
+function avg(a){return a.length?a.reduce((x,y)=>x+y,0)/a.length:0}
+function update(){
+ const days=data.filter(d=>d.minutes!==""&&Number(d.minutes)>0).length;
+ const mins=nums("minutes").reduce((a,b)=>a+b,0), sleeps=nums("sleep"), waters=nums("water");
+ document.getElementById("days").textContent=days;
+ document.getElementById("minutes").textContent=mins;
+ document.getElementById("sleep").textContent=sleeps.length?avg(sleeps).toFixed(1):"—";
+ document.getElementById("water").textContent=waters.length?avg(waters).toFixed(1):"—";
+ const filled=data.filter(d=>d.sleep!==""||d.water!==""||d.minutes!==""||d.activity!=="").length;
+ document.getElementById("status").textContent=`กรอกข้อมูลแล้ว ${filled} จาก 7 วัน · KPI คำนวณจากข้อมูลที่มี`;
+ draw("sleepChart","sleep","#3977d5",8);
+ draw("waterChart","water","#18a999",3);
+}
+function draw(id,key,color,maxVal){
+ const c=document.getElementById(id),ctx=c.getContext("2d"),w=c.width,h=c.height;
+ ctx.clearRect(0,0,w,h);const L=42,R=12,T=14,B=34,ph=h-T-B,pw=w-L-R;
+ ctx.font="12px Tahoma, Arial";ctx.strokeStyle="#e8edf4";ctx.fillStyle="#718096";ctx.lineWidth=1;
+ for(let j=0;j<=4;j++){let y=T+ph*j/4;ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(w-R,y);ctx.stroke();ctx.fillText((maxVal*(1-j/4)).toFixed(key==="sleep"?0:1),5,y+4);}
+ const step=pw/7;let pts=[];
+ data.forEach((d,i)=>{let v=d[key];let x=L+step*(i+.5);ctx.fillStyle="#718096";ctx.fillText((i+7)+" ก.ย.",x-17,h-10);if(v!==""&&Number.isFinite(Number(v))){let y=T+ph*(1-Number(v)/maxVal);pts.push({x,y});}});
+ if(pts.length>1){ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=3;pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();}
+ pts.forEach(p=>{ctx.beginPath();ctx.fillStyle=color;ctx.arc(p.x,p.y,4,0,Math.PI*2);ctx.fill();});
+}
+function resetData(){data=JSON.parse(JSON.stringify(initial));renderRows();update();}
+renderRows();update();
+</script>
+</body>
+</html>
